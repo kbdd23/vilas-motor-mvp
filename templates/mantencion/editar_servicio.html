@@ -13,9 +13,12 @@
 
 <form method="post" class="form">
     {% csrf_token %}
+    {% if desde %}<input type="hidden" name="desde" value="{{ desde }}">{% endif %}
+    {% if equipo_id %}<input type="hidden" name="equipo" value="{{ equipo_id }}">{% endif %}
+    {% if plan_origen_id %}<input type="hidden" name="plan_origen" value="{{ plan_origen_id }}">{% endif %}
     {{ form.as_p }}
     <button type="submit" class="btn btn-primary">Guardar</button>
-    <a class="btn btn-secondary" href="{% url 'mantencion:planes' %}">Cancelar</a>
+    <a class="btn btn-secondary" href="{{ volver }}">Cancelar</a>
 </form>
 {% endblock %}
 

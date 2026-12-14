@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 from arriendos.models import Arriendo
 from cuentas.permisos import puedeExportar, puedeGestionar, requiere_rol_exportador, requiere_rol_gestion
 from horometros.services import fuenteSugerida
+from mantencion.forms import ServicioPlanForm
 from mantencion.models import OrdenTrabajo, PlanMantencion, ServicioPlan
 from mantencion.services import pronosticoMantencion
 from vilas_motor.exportacion import marca_de_tiempo, respuesta_excel
@@ -75,6 +76,7 @@ def lista_equipos(request):
         'puede_gestionar': puedeGestionar(request.user),
         'servicios_por_tipo': servicios_por_tipo,
         'vencidos': vencidos,
+        'form_servicio': ServicioPlanForm(),
     })
 
 
@@ -155,6 +157,8 @@ def detalle_equipo(request, pk):
         'mantencion': pronosticoMantencion([equipo])[equipo.id],
         'fuente_sugerida': fuenteSugerida(equipo),
         'puede_exportar': puedeExportar(request.user),
+        'puede_gestionar': puedeGestionar(request.user),
+        'form_servicio': ServicioPlanForm(),
     })
 
 

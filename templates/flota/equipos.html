@@ -66,7 +66,18 @@
             <td data-label="Siguiente mantención" data-sort-value="{% if m.horometro_objetivo is not None %}{{ m.horometro_objetivo|stringformat:'.1f' }}{% else %}999999999{% endif %}">
                 {% if m.servicio %}
                     <span class="objetivo-mantencion">{{ m.horometro_objetivo|floatformat:1 }} {{ m.unidad }}</span>
+                    {% if puede_gestionar %}
+                    <a class="servicio-mantencion servicio-mantencion-enlace"
+                       href="{% url 'mantencion:intervalo_equipo' m.servicio.id equipo.id %}?desde=equipos"
+                       title="{% if m.intervalo_propio %}Intervalo propio de este equipo (plan: cada {{ m.servicio.intervalo_horas }} {{ m.unidad }}){% else %}Editar intervalo de este equipo{% endif %}"
+                       data-editar-servicio="{% url 'mantencion:intervalo_equipo' m.servicio.id equipo.id %}"
+                       data-contexto="{{ equipo.codigo }} · {{ m.servicio.nombre }}"
+                       data-unidad="{{ m.unidad }}"
+                       data-intervalo="{{ m.intervalo|default_if_none:'' }}"
+                       data-intervalo-plan="{{ m.servicio.intervalo_horas|default:'' }}">{{ m.servicio.nombre }}</a>
+                    {% else %}
                     <span class="servicio-mantencion">{{ m.servicio.nombre }}</span>
+                    {% endif %}
                 {% else %}—{% endif %}
             </td>
             <td data-label="Próxima mantención" data-sort-value="{% if m.horas_restantes is not None %}{{ m.horas_restantes|stringformat:'.1f' }}{% else %}999999999{% endif %}">
@@ -183,9 +194,14 @@
     </form>
 </dialog>
 {{ servicios_por_tipo|json_script:"servicios-por-tipo" }}
+{% include 'mantencion/_drawer_servicio.html' %}
 {% endif %}
 
 <script src="{% static 'js/borrado.js' %}"></script>
 <script src="{% static 'js/estado-equipo.js' %}"></script>
-{% if puede_gestionar %}<script src="{% static 'js/asignar-mantencion.js' %}"></script>{% endif %}
+{% if puede_gestionar %}
+<script src="{% static 'js/asignar-mantencion.js' %}"></script>
+<script src="{% static 'js/intervalo-servicio.js' %}"></script>
+<script src="{% static 'js/editar-servicio-drawer.js' %}"></script>
+{% endif %}
 {% endblock %}

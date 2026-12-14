@@ -272,3 +272,18 @@ class ServicioPlanForm(forms.ModelForm):
         except (PlanMantencion.DoesNotExist, ValueError, TypeError):
             return None
         return plan.tipo_equipo
+
+
+class IntervaloEquipoForm(forms.Form):
+    """Intervalo propio de un servicio para un equipo puntual.
+
+    El plan no se toca: solo cambia el cálculo de la próxima mantención de ese
+    equipo. Vacío borra el intervalo propio y el equipo vuelve al del plan.
+    """
+
+    intervalo_horas = forms.IntegerField(
+        label='Intervalo',
+        min_value=1,
+        required=False,
+        help_text='Vacío vuelve a usar el intervalo del plan.',
+    )

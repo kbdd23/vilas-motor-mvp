@@ -1,0 +1,22 @@
+{% comment %}Drawer para editar un servicio del plan (nombre, intervalo y descripción).
+Recibe "form_servicio": un ServicioPlanForm sin instancia.{% endcomment %}
+<dialog id="drawer-servicio-plan" class="drawer-mantencion" aria-labelledby="drawer-servicio-plan-titulo">
+    <div class="drawer-cabecera">
+        <div>
+            <p class="drawer-eyebrow">Servicio del plan</p>
+            <h2 id="drawer-servicio-plan-titulo">Editar servicio</h2>
+            <p class="drawer-subtitulo" id="drawer-servicio-plan-contexto"></p>
+        </div>
+        <button type="button" class="drawer-cerrar" data-cerrar-drawer aria-label="Cerrar">×</button>
+    </div>
+    <form method="post" class="form drawer-formulario" id="formulario-servicio-plan" action="">
+        {% csrf_token %}
+        <div class="form-errors" role="alert" id="errores-servicio-plan" hidden></div>
+        <p class="helptext">El servicio es del plan: aplica a todos los equipos de su tipo.</p>
+        {{ form_servicio.as_p }}
+        <div class="drawer-acciones">
+            <button type="button" class="btn btn-secondary" data-cerrar-drawer>Cancelar</button>
+            <button type="submit" class="btn btn-primary">Guardar servicio</button>
+        </div>
+    </form>
+</dialog>

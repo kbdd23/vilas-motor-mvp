@@ -2688,6 +2688,15 @@ th[aria-sort="descending"] .sort-button::after {
     text-transform: uppercase;
 }
 
+.servicio-mantencion-enlace {
+    text-decoration: none;
+}
+
+.servicio-mantencion-enlace:hover {
+    color: var(--text);
+    text-decoration: underline;
+}
+
 .tabla-equipos td[data-label="Horómetro"] {
     font-variant-numeric: tabular-nums;
 }

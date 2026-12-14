@@ -56,6 +56,40 @@ class ServicioPlanInsumo(models.Model):
         return f'{self.servicio_plan} - {self.insumo}'
 
 
+class IntervaloServicioEquipo(models.Model):
+    """Intervalo propio de un servicio para un equipo puntual.
+
+    Reemplaza el intervalo del servicio del plan solo para ese equipo; el
+    resto de los equipos del mismo tipo sigue usando el del plan.
+    """
+
+    equipo = models.ForeignKey(
+        'flota.Equipo',
+        on_delete=models.CASCADE,
+        db_column='id_equipo',
+        related_name='intervalos_servicio',
+    )
+    servicio_plan = models.ForeignKey(
+        'ServicioPlan',
+        on_delete=models.CASCADE,
+        db_column='id_servicio_plan',
+        related_name='intervalos_equipo',
+    )
+    intervalo_horas = models.PositiveIntegerField()
+
+    class Meta:
+        db_table = 'intervalo_servicio_equipo'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['equipo', 'servicio_plan'],
+                name='pk_intervalo_servicio_equipo',
+            )
+        ]
+
+    def __str__(self):
+        return f'{self.equipo} · {self.servicio_plan} · cada {self.intervalo_horas}'
+
+
 class OrdenTrabajo(models.Model):
     """Registro de la mantención ejecutada (la OT)."""
 

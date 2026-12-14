@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}Editar plan — Vilas Motor{% endblock %}
 
@@ -32,11 +33,41 @@
     </thead>
     <tbody>
         {% for servicio in servicios %}
+        {% url 'mantencion:editar_servicio' servicio.id as editar_url %}
         <tr>
-            <td>{{ servicio.nombre }}</td>
-            <td>{{ servicio.intervalo_horas|default:"—" }}</td>
+            <td>
+                <a class="servicio-enlace"
+                   href="{{ editar_url }}?desde=plan&amp;plan_origen={{ plan.id }}"
+                   data-editar-servicio-plan="{{ editar_url }}"
+                   data-contexto="{{ plan.nombre }} · {{ servicio.nombre }}"
+                   data-plan-id="{{ servicio.plan_id }}"
+                   data-nombre="{{ servicio.nombre }}"
+                   data-intervalo="{{ servicio.intervalo_horas|default:'' }}"
+                   data-descripcion="{{ servicio.descripcion|default:'' }}">{{ servicio.nombre }}</a>
+            </td>
+            <td>
+                {% if servicio.intervalo_horas %}
+                <a class="servicio-enlace"
+                   href="{{ editar_url }}?desde=plan&amp;plan_origen={{ plan.id }}"
+                   data-editar-servicio-plan="{{ editar_url }}"
+                   data-contexto="{{ plan.nombre }} · {{ servicio.nombre }}"
+                   data-plan-id="{{ servicio.plan_id }}"
+                   data-nombre="{{ servicio.nombre }}"
+                   data-intervalo="{{ servicio.intervalo_horas }}"
+                   data-descripcion="{{ servicio.descripcion|default:'' }}">{{ servicio.intervalo_horas }}</a>
+                {% else %}—{% endif %}
+            </td>
             <td>{{ servicio.descripcion|default:"—" }}</td>
-            <td><a class="btn btn-secondary" href="{% url 'mantencion:editar_servicio' servicio.id %}">Editar</a></td>
+            <td>
+                <a class="btn btn-secondary"
+                   href="{{ editar_url }}?desde=plan&amp;plan_origen={{ plan.id }}"
+                   data-editar-servicio-plan="{{ editar_url }}"
+                   data-contexto="{{ plan.nombre }} · {{ servicio.nombre }}"
+                   data-plan-id="{{ servicio.plan_id }}"
+                   data-nombre="{{ servicio.nombre }}"
+                   data-intervalo="{{ servicio.intervalo_horas|default:'' }}"
+                   data-descripcion="{{ servicio.descripcion|default:'' }}">Editar</a>
+            </td>
         </tr>
         {% empty %}
         <tr>
@@ -45,4 +76,7 @@
         {% endfor %}
     </tbody>
 </table>
+{% include 'mantencion/_drawer_servicio_plan.html' %}
+<script src="{% static 'js/intervalo-servicio.js' %}"></script>
+<script src="{% static 'js/editar-servicio-plan-drawer.js' %}"></script>
 {% endblock %}

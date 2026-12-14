@@ -1,0 +1,25 @@
+{% comment %}Drawer para editar el intervalo de un servicio en un equipo puntual.
+No toca el plan: el resto de los equipos del mismo tipo sigue con el del plan.{% endcomment %}
+<dialog id="drawer-servicio" class="drawer-mantencion" aria-labelledby="drawer-servicio-titulo">
+    <div class="drawer-cabecera">
+        <div>
+            <p class="drawer-eyebrow">Servicio del plan</p>
+            <h2 id="drawer-servicio-titulo">Intervalo del equipo</h2>
+            <p class="drawer-subtitulo" id="drawer-servicio-contexto"></p>
+        </div>
+        <button type="button" class="drawer-cerrar" data-cerrar-drawer aria-label="Cerrar">×</button>
+    </div>
+    <form method="post" class="form drawer-formulario" id="formulario-servicio" action="">
+        {% csrf_token %}
+        <div class="form-errors" role="alert" id="errores-servicio" hidden></div>
+        <p>
+            <label for="id_intervalo_horas" id="etiqueta-intervalo">Intervalo</label>
+            <input type="number" name="intervalo_horas" id="id_intervalo_horas" min="1" step="1">
+        </p>
+        <p class="helptext" id="ayuda-intervalo"></p>
+        <div class="drawer-acciones">
+            <button type="button" class="btn btn-secondary" data-cerrar-drawer>Cancelar</button>
+            <button type="submit" class="btn btn-primary">Guardar intervalo</button>
+        </div>
+    </form>
+</dialog>

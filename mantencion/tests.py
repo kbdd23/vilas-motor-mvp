@@ -417,7 +417,7 @@ class ProximosServiciosEnBloqueTest(TestCase):
 
     def test_cantidad_de_consultas_no_depende_de_la_flota(self):
         calc = CalculadoraProximoServicio(umbral_alerta_horas=100)
-        with self.assertNumQueries(2):
+        with self.assertNumQueries(3):
             calc.proximosServicios(self.equipos)
 
 

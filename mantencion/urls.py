@@ -12,6 +12,7 @@ urlpatterns = [
     path('planes/<int:pk>/borrar/', views.borrar_plan, name='borrar_plan'),
     path('planes/servicios/nueva/', views.crear_servicio, name='crear_servicio'),
     path('planes/servicios/<int:pk>/editar/', views.editar_servicio, name='editar_servicio'),
+    path('planes/servicios/<int:pk>/equipo/<int:equipo_id>/intervalo/', views.intervalo_en_equipo, name='intervalo_equipo'),
     path('planes/servicios/<int:pk>/borrar/', views.borrar_servicio, name='borrar_servicio'),
     path('ordenes-trabajo/', views.lista_ordenes_trabajo, name='ordenes_trabajo'),
     path('ordenes-trabajo/nueva/', views.crear_orden, name='crear_orden'),

@@ -6,7 +6,7 @@ from django.utils import timezone
 from flota.models import TipoEquipo
 from horometros.models import LecturaHorometro
 
-from .models import OrdenTrabajo, ServicioPlan
+from .models import IntervaloServicioEquipo, OrdenTrabajo, ServicioPlan
 
 
 def umbralesDeAlerta():
@@ -95,7 +95,16 @@ class CalculadoraProximoServicio:
         """Horas o km que faltan para vencer el intervalo del servicio (negativo si venció)."""
         ultimo = self.ultimoHorometroMantencion(equipo, servicio)
         horas_transcurridas = equipo.horometro_actual - ultimo
-        return Decimal(servicio.intervalo_horas) - horas_transcurridas
+        return Decimal(self.intervaloPara(equipo, servicio)) - horas_transcurridas
+
+    def intervaloPara(self, equipo, servicio):
+        """Intervalo efectivo del servicio: el propio del equipo si existe, si no el del plan."""
+        propio = (
+            IntervaloServicioEquipo.objects.filter(equipo=equipo, servicio_plan=servicio)
+            .values_list('intervalo_horas', flat=True)
+            .first()
+        )
+        return propio if propio is not None else servicio.intervalo_horas
 
     def calcularProximoServicio(self, equipo):
         """Devuelve el próximo servicio a realizar, o None si el equipo no tiene servicios."""
@@ -114,8 +123,9 @@ class CalculadoraProximoServicio:
     def proximosServicios(self, equipos):
         """Versión en bloque de calcularProximoServicio/horasRestantes para varios equipos.
 
-        Usa 2 consultas en total (servicios y último cierre por equipo y servicio) en vez de
-        una por cada equipo y servicio. Devuelve {id_equipo: (servicio | None, horas_restantes | None)}.
+        Usa 3 consultas en total (servicios, último cierre por equipo y servicio e
+        intervalos propios por equipo) en vez de una por cada equipo y servicio.
+        Devuelve {id_equipo: (servicio | None, horas_restantes | None)}.
         """
         from django.db.models import Max
 
@@ -133,12 +143,20 @@ class CalculadoraProximoServicio:
             ).values('equipo_id', 'servicio_plan_id').annotate(ultimo=Max('horometro_cierre'))
         }
 
+        intervalos_propios = {
+            (fila['equipo_id'], fila['servicio_plan_id']): fila['intervalo_horas']
+            for fila in IntervaloServicioEquipo.objects.filter(equipo__in=equipos).values(
+                'equipo_id', 'servicio_plan_id', 'intervalo_horas'
+            )
+        }
+
         resultado = {}
         for equipo in equipos:
             mejor, mejor_horas = None, None
             for servicio in servicios_por_tipo.get(equipo.tipo_equipo_id, []):
                 ultimo = cierres.get((equipo.id, servicio.id), Decimal('0.0'))
-                horas = Decimal(servicio.intervalo_horas) - (equipo.horometro_actual - ultimo)
+                intervalo = intervalos_propios.get((equipo.id, servicio.id), servicio.intervalo_horas)
+                horas = Decimal(intervalo) - (equipo.horometro_actual - ultimo)
                 if mejor_horas is None or horas < mejor_horas:
                     mejor, mejor_horas = servicio, horas
             resultado[equipo.id] = (mejor, mejor_horas)
@@ -161,13 +179,20 @@ def pronosticoMantencion(equipos, umbral_alerta_horas=None):
     equipos = list(equipos)
     por_id = {equipo.id: equipo for equipo in equipos}
     calculadora = CalculadoraProximoServicio(umbral_alerta_horas=umbral_alerta_horas)
+    intervalos_propios = {
+        (fila['equipo_id'], fila['servicio_plan_id']): fila['intervalo_horas']
+        for fila in IntervaloServicioEquipo.objects.filter(equipo__in=equipos).values(
+            'equipo_id', 'servicio_plan_id', 'intervalo_horas'
+        )
+    }
     resultado = {}
     for id_equipo, (servicio, horas) in calculadora.proximosServicios(equipos).items():
         equipo = por_id[id_equipo]
         umbral = calculadora.umbralPara(equipo)
         if servicio is None:
-            alerta, objetivo = 'SIN_PLAN', None
+            alerta, objetivo, intervalo = 'SIN_PLAN', None, None
         else:
+            intervalo = intervalos_propios.get((id_equipo, servicio.id), servicio.intervalo_horas)
             objetivo = equipo.horometro_actual + horas
             if horas < 0:
                 alerta = 'VENCIDO'
@@ -183,6 +208,9 @@ def pronosticoMantencion(equipos, umbral_alerta_horas=None):
             'alerta': alerta,
             'unidad': equipo.tipo_equipo.unidad_corta,
             'umbral': umbral,
+            'intervalo': intervalo,
+            'intervalo_plan': servicio.intervalo_horas if servicio else None,
+            'intervalo_propio': bool(servicio and (id_equipo, servicio.id) in intervalos_propios),
         }
     return resultado
 

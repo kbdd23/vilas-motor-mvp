@@ -4,7 +4,9 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Count
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from cuentas.permisos import puedeExportar, requiere_rol_exportador, requiere_rol_gestion
@@ -16,12 +18,13 @@ from .exportacion import construir_libro_ordenes
 
 from .forms import (
     CerrarOrdenForm,
+    IntervaloEquipoForm,
     OrdenTrabajoForm,
     OrdenTrabajoInsumoForm,
     PlanMantencionForm,
     ServicioPlanForm,
 )
-from .models import OrdenTrabajo, PlanMantencion, ServicioPlan
+from .models import IntervaloServicioEquipo, OrdenTrabajo, PlanMantencion, ServicioPlan
 from .services import pronosticoMantencion, registrarCierreDeOrden
 
 
@@ -144,6 +147,7 @@ def editar_plan(request, pk):
         'unidad': plan.tipo_equipo.unidad_corta,
         'desde_equipos': desde_equipos,
         'volver': volver,
+        'form_servicio': ServicioPlanForm(),
     })
 
 
@@ -181,17 +185,107 @@ def editar_servicio(request, pk):
 
     Cambiar el intervalo redefine el plan hacia adelante: el historial de OTs no
     se toca, solo se recalcula cuánto falta para la próxima mantención.
+    Con ?desde=equipos o ?desde=equipo&equipo=<id> guardar o cancelar vuelve a
+    la pantalla desde la que se abrió el intervalo; con ?desde=plan&plan_origen=<id>
+    vuelve a la edición de ese plan.
     """
     servicio = get_object_or_404(ServicioPlan, pk=pk)
+    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    desde = request.POST.get('desde') or request.GET.get('desde') or ''
+    equipo_id = request.POST.get('equipo') or request.GET.get('equipo')
+    plan_origen_id = request.POST.get('plan_origen') or request.GET.get('plan_origen')
+    if desde == 'equipos':
+        volver = reverse('flota:equipos')
+    elif desde == 'equipo' and str(equipo_id).isdigit() and Equipo.objects.filter(pk=equipo_id).exists():
+        volver = reverse('flota:detalle_equipo', args=[equipo_id])
+    elif (
+        desde == 'plan'
+        and str(plan_origen_id).isdigit()
+        and PlanMantencion.objects.filter(pk=plan_origen_id).exists()
+    ):
+        volver = reverse('mantencion:editar_plan', args=[plan_origen_id])
+    else:
+        desde = ''
+        equipo_id = ''
+        plan_origen_id = ''
+        volver = reverse('mantencion:planes')
     if request.method == 'POST':
         form = ServicioPlanForm(request.POST, instance=servicio)
         if form.is_valid():
             form.save()
             messages.success(request, f'Servicio «{servicio.nombre}» actualizado.')
-            return redirect('mantencion:planes')
+            if es_ajax:
+                return JsonResponse({'ok': True})
+            return redirect(volver)
+        if es_ajax:
+            mensajes_error = [texto for lista in form.errors.values() for texto in lista]
+            return JsonResponse({
+                'ok': False,
+                'errores': {campo: [str(e) for e in lista] for campo, lista in form.errors.items()},
+                'mensaje': ' '.join(mensajes_error) or 'No se pudo guardar el servicio.',
+            })
     else:
         form = ServicioPlanForm(instance=servicio)
-    return render(request, 'mantencion/editar_servicio.html', {'form': form, 'servicio': servicio})
+    return render(request, 'mantencion/editar_servicio.html', {
+        'form': form,
+        'servicio': servicio,
+        'volver': volver,
+        'desde': desde,
+        'equipo_id': equipo_id or '',
+        'plan_origen_id': plan_origen_id or '',
+    })
+
+
+@requiere_rol_gestion
+def intervalo_en_equipo(request, pk, equipo_id):
+    """Guarda el intervalo propio de un servicio para un equipo puntual.
+
+    El plan no se toca: solo cambia el cálculo de la próxima mantención de ese
+    equipo. Un intervalo vacío borra el propio y vuelve al del plan.
+    """
+    servicio = get_object_or_404(ServicioPlan, pk=pk)
+    equipo = get_object_or_404(Equipo.objects.select_related('tipo_equipo'), pk=equipo_id)
+    if servicio.plan.tipo_equipo_id != equipo.tipo_equipo_id:
+        raise Http404('El servicio no pertenece al plan del equipo.')
+
+    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    desde = request.POST.get('desde') or request.GET.get('desde') or ''
+    if desde == 'equipos':
+        volver = reverse('flota:equipos')
+    else:
+        volver = reverse('flota:detalle_equipo', args=[equipo.id])
+    if request.method != 'POST':
+        return redirect(volver)
+
+    form = IntervaloEquipoForm(request.POST)
+    form.fields['intervalo_horas'].label = f'Intervalo ({equipo.unidad_corta})'
+    if form.is_valid():
+        valor = form.cleaned_data['intervalo_horas']
+        if valor:
+            IntervaloServicioEquipo.objects.update_or_create(
+                equipo=equipo,
+                servicio_plan=servicio,
+                defaults={'intervalo_horas': valor},
+            )
+            messages.success(
+                request,
+                f'{equipo.codigo}: «{servicio.nombre}» queda cada {valor} {equipo.unidad_corta} solo para este equipo.',
+            )
+        else:
+            IntervaloServicioEquipo.objects.filter(equipo=equipo, servicio_plan=servicio).delete()
+            messages.success(
+                request,
+                f'{equipo.codigo}: «{servicio.nombre}» vuelve al intervalo del plan '
+                f'(cada {servicio.intervalo_horas} {equipo.unidad_corta}).',
+            )
+        if es_ajax:
+            return JsonResponse({'ok': True})
+        return redirect(volver)
+
+    if es_ajax:
+        mensajes = [texto for lista in form.errors.values() for texto in lista]
+        return JsonResponse({'ok': False, 'mensaje': ' '.join(mensajes) or 'Intervalo inválido.'})
+    return redirect(volver)
 
 
 @require_POST
