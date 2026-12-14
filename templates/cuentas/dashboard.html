@@ -12,28 +12,6 @@
     <a href="{% url 'mantencion:ordenes_trabajo' %}?estado=ABIERTAS" class="mock-kpi"><span class="mock-icon icon-blue">▤</span><span><small>Órdenes abiertas</small><strong>{{ ots_abiertas }}</strong><em>de {{ total_ot }} totales</em></span></a>
 </section>
 
-<section class="mock-top-grid">
-    <article class="mock-card fleet-card"><h2>Estado de la flota</h2><div class="fleet-chart"><div class="donut" style="--donut: conic-gradient({{ flota_donut }});"><strong>{{ total_equipos }}</strong><span>equipos</span></div><div class="chart-legend">{% for item in estados_flotas %}<div><i class="bar-{{ item.tono }}"></i><span>{{ item.nombre }}</span><b>{{ item.cantidad }}</b><small>{{ item.porcentaje }}%</small></div>{% endfor %}</div></div></article>
-    <article class="mock-card health-card"><h2>Salud de mantención</h2><div class="health-stack">{% for item in salud_mantencion %}<span class="bar-{{ item.tono }}" style="width: {{ item.porcentaje|floatformat:0 }}%"></span>{% endfor %}</div><div class="health-legend">{% for item in salud_mantencion %}<div><i class="bar-{{ item.tono }}"></i><span>{{ item.nombre }}</span><b>{{ item.cantidad }}</b><small>{{ item.porcentaje }}%</small></div>{% endfor %}</div></article>
-    <article class="mock-card urgent-card"><div class="urgent-heading"><h2>Tareas urgentes</h2><b>{{ servicios_vencidos|add:equipos_sin_devolver }}</b></div><a class="urgent-row urgent-danger" href="{% url 'cuentas:mantenimientos_vencidos' %}"><span>!</span>{{ servicios_vencidos }} mantenciones vencidas <i>›</i></a><a class="urgent-row" href="{% url 'cuentas:mantenimientos_por_vencer' %}"><span>◷</span>{{ servicios_por_vencer }} mantenciones por vencer <i>›</i></a><a class="urgent-row" href="{% url 'mantencion:ordenes_trabajo' %}?estado=ABIERTAS"><span>▤</span>{{ ots_abiertas }} órdenes abiertas <i>›</i></a><a class="urgent-row" href="{% url 'horometros:index' %}"><span>◌</span>{{ solicitudes_pendientes }} solicitudes de horómetros <i>›</i></a><a class="urgent-row{% if equipos_sin_devolver %} urgent-danger{% endif %}" href="{% url 'arriendos:arriendos' %}"><span>⌘</span>{{ equipos_sin_devolver }} equipo{{ equipos_sin_devolver|pluralize:"s" }} sin devolver <i>›</i></a></article>
-</section>
-
-<section class="mock-bottom-grid">
-    <article class="mock-card tasks-card"><div class="card-title-line"><h2>Próximas tareas</h2><a href="{% url 'cuentas:mantenimientos_pendientes' %}">Ver todas →</a></div><div class="task-tabs" role="tablist">
-        <button type="button" class="active" role="tab" aria-selected="true" data-filtro-tarea="todas">Todas</button>
-        <button type="button" role="tab" aria-selected="false" data-filtro-tarea="vencidas">Vencidas ({{ servicios_vencidos }})</button>
-        <button type="button" role="tab" aria-selected="false" data-filtro-tarea="por-vencer">Por vencer ({{ servicios_por_vencer }})</button>
-        <button type="button" role="tab" aria-selected="false" data-filtro-tarea="ordenes">Órdenes ({{ ots_abiertas }})</button>
-    </div><div class="task-table">
-        <a href="{% url 'cuentas:mantenimientos_vencidos' %}" data-categoria="vencidas"><i class="task-symbol danger">!</i><span><strong>Mantención vencida</strong><small>Servicios cuyo intervalo ya fue cumplido.</small></span><b>{{ servicios_vencidos }}</b><em>Ver</em></a>
-        <a href="{% url 'cuentas:mantenimientos_por_vencer' %}" data-categoria="por-vencer"><i class="task-symbol warning">◷</i><span><strong>Mantención por vencer</strong><small>Programa servicios dentro del umbral.</small></span><b>{{ servicios_por_vencer }}</b><em>Ver</em></a>
-        <a href="{% url 'mantencion:ordenes_trabajo' %}?estado=ABIERTAS" data-categoria="ordenes"><i class="task-symbol blue">▤</i><span><strong>Órdenes abiertas</strong><small>Programadas o en curso.</small></span><b>{{ ots_abiertas }}</b><em>Ver</em></a>
-        <a href="{% url 'horometros:index' %}" data-categoria="horometros"><i class="task-symbol neutral">◌</i><span><strong>Pedir horómetros</strong><small>Solicitudes que siguen pendientes.</small></span><b>{{ solicitudes_pendientes }}</b><em>Ver</em></a>
-    </div></article>
-    <aside class="mock-side-column"><article class="mock-card compact-card"><div class="card-title-line"><h2>Equipos por estado</h2><a href="{% url 'flota:equipos' %}">Ver flota →</a></div>{% for item in estados_flotas %}<div class="mini-bar"><span><i class="bar-{{ item.tono }}"></i>{{ item.nombre }}</span><b>{{ item.cantidad }}</b><div><em class="bar-{{ item.tono }}" style="width: {{ item.porcentaje|floatformat:0 }}%"></em></div></div>{% endfor %}</article>
-    <article class="mock-card compact-card"><div class="card-title-line"><h2>Órdenes de trabajo</h2><a href="{% url 'mantencion:ordenes_trabajo' %}">Ver todas →</a></div>{% for item in ordenes_por_estado %}<div class="mini-bar"><span><i class="bar-{{ item.tono }}"></i>{{ item.nombre }}</span><b>{{ item.cantidad }}</b><div><em class="bar-{{ item.tono }}" style="width: {{ item.porcentaje|floatformat:0 }}%"></em></div></div>{% endfor %}</article></aside>
-</section>
-
 <section class="mapa-flota-seccion">
     <article class="mock-card mapa-card">
         <div class="card-title-line"><h2>Flota en vivo</h2><a href="{% url 'flota:equipos' %}">Ver toda la flota →</a></div>
@@ -56,6 +34,29 @@
         </aside>
     </article>
 </section>
+
+<section class="mock-top-grid">
+    <article class="mock-card fleet-card"><h2>Estado de la flota</h2><div class="fleet-chart"><div class="donut" style="--donut: conic-gradient({{ flota_donut }});"><strong>{{ total_equipos }}</strong><span>equipos</span></div><div class="chart-legend">{% for item in estados_flotas %}<div><i class="bar-{{ item.tono }}"></i><span>{{ item.nombre }}</span><b>{{ item.cantidad }}</b><small>{{ item.porcentaje }}%</small></div>{% endfor %}</div></div></article>
+    <article class="mock-card health-card"><h2>Salud de mantención</h2><div class="health-stack">{% for item in salud_mantencion %}<span class="bar-{{ item.tono }}" style="width: {{ item.porcentaje|floatformat:0 }}%"></span>{% endfor %}</div><div class="health-legend">{% for item in salud_mantencion %}<div><i class="bar-{{ item.tono }}"></i><span>{{ item.nombre }}</span><b>{{ item.cantidad }}</b><small>{{ item.porcentaje }}%</small></div>{% endfor %}</div></article>
+    <article class="mock-card urgent-card"><div class="urgent-heading"><h2>Tareas urgentes</h2><b>{{ servicios_vencidos|add:equipos_sin_devolver }}</b></div><a class="urgent-row urgent-danger" href="{% url 'cuentas:mantenimientos_vencidos' %}"><span>!</span>{{ servicios_vencidos }} mantenciones vencidas <i>›</i></a><a class="urgent-row" href="{% url 'cuentas:mantenimientos_por_vencer' %}"><span>◷</span>{{ servicios_por_vencer }} mantenciones por vencer <i>›</i></a><a class="urgent-row" href="{% url 'mantencion:ordenes_trabajo' %}?estado=ABIERTAS"><span>▤</span>{{ ots_abiertas }} órdenes abiertas <i>›</i></a><a class="urgent-row" href="{% url 'horometros:index' %}"><span>◌</span>{{ solicitudes_pendientes }} solicitudes de horómetros <i>›</i></a><a class="urgent-row{% if equipos_sin_devolver %} urgent-danger{% endif %}" href="{% url 'arriendos:arriendos' %}"><span>⌘</span>{{ equipos_sin_devolver }} equipo{{ equipos_sin_devolver|pluralize:"s" }} sin devolver <i>›</i></a></article>
+</section>
+
+<section class="mock-bottom-grid">
+    <article class="mock-card tasks-card"><div class="card-title-line"><h2>Próximas tareas</h2><a href="{% url 'cuentas:mantenimientos_pendientes' %}">Ver todas →</a></div><div class="task-tabs" role="tablist">
+        <button type="button" class="active" role="tab" aria-selected="true" data-filtro-tarea="todas">Todas</button>
+        <button type="button" role="tab" aria-selected="false" data-filtro-tarea="vencidas">Vencidas ({{ servicios_vencidos }})</button>
+        <button type="button" role="tab" aria-selected="false" data-filtro-tarea="por-vencer">Por vencer ({{ servicios_por_vencer }})</button>
+        <button type="button" role="tab" aria-selected="false" data-filtro-tarea="ordenes">Órdenes ({{ ots_abiertas }})</button>
+    </div><div class="task-table">
+        <a href="{% url 'cuentas:mantenimientos_vencidos' %}" data-categoria="vencidas"><i class="task-symbol danger">!</i><span><strong>Mantención vencida</strong><small>Servicios cuyo intervalo ya fue cumplido.</small></span><b>{{ servicios_vencidos }}</b><em>Ver</em></a>
+        <a href="{% url 'cuentas:mantenimientos_por_vencer' %}" data-categoria="por-vencer"><i class="task-symbol warning">◷</i><span><strong>Mantención por vencer</strong><small>Programa servicios dentro del umbral.</small></span><b>{{ servicios_por_vencer }}</b><em>Ver</em></a>
+        <a href="{% url 'mantencion:ordenes_trabajo' %}?estado=ABIERTAS" data-categoria="ordenes"><i class="task-symbol blue">▤</i><span><strong>Órdenes abiertas</strong><small>Programadas o en curso.</small></span><b>{{ ots_abiertas }}</b><em>Ver</em></a>
+        <a href="{% url 'horometros:index' %}" data-categoria="horometros"><i class="task-symbol neutral">◌</i><span><strong>Pedir horómetros</strong><small>Solicitudes que siguen pendientes.</small></span><b>{{ solicitudes_pendientes }}</b><em>Ver</em></a>
+    </div></article>
+    <aside class="mock-side-column"><article class="mock-card compact-card"><div class="card-title-line"><h2>Equipos por estado</h2><a href="{% url 'flota:equipos' %}">Ver flota →</a></div>{% for item in estados_flotas %}<div class="mini-bar"><span><i class="bar-{{ item.tono }}"></i>{{ item.nombre }}</span><b>{{ item.cantidad }}</b><div><em class="bar-{{ item.tono }}" style="width: {{ item.porcentaje|floatformat:0 }}%"></em></div></div>{% endfor %}</article>
+    <article class="mock-card compact-card"><div class="card-title-line"><h2>Órdenes de trabajo</h2><a href="{% url 'mantencion:ordenes_trabajo' %}">Ver todas →</a></div>{% for item in ordenes_por_estado %}<div class="mini-bar"><span><i class="bar-{{ item.tono }}"></i>{{ item.nombre }}</span><b>{{ item.cantidad }}</b><div><em class="bar-{{ item.tono }}" style="width: {{ item.porcentaje|floatformat:0 }}%"></em></div></div>{% endfor %}</article></aside>
+</section>
+
 {% endblock %}
 
 {% block extra_css %}

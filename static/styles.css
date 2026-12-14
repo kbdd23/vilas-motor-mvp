@@ -2883,3 +2883,73 @@ th[aria-sort="descending"] .sort-button::after {
         grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     }
 }
+
+/* ===== Menú lateral plegable ===== */
+body.app-body {
+    transition: padding-left .2s ease;
+}
+
+.app-sidebar {
+    transition: transform .2s ease;
+}
+
+.sidebar-toggle {
+    flex: 0 0 auto;
+    display: inline-grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border: 1px solid #36363a;
+    background: var(--negro-2, #161618);
+    color: #c9c9cf;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.sidebar-toggle:hover,
+.sidebar-toggle:focus-visible {
+    background: #232326;
+    color: #ffffff;
+    outline: none;
+}
+
+.app-topbar {
+    justify-content: flex-start;
+    gap: 12px;
+}
+
+.app-topbar .top-user {
+    margin-left: auto;
+}
+
+html.sidebar-oculta body.app-body {
+    padding-left: 0;
+}
+
+html.sidebar-oculta .app-sidebar {
+    transform: translateX(-100%);
+}
+
+@media (max-width: 850px) {
+    html.sidebar-oculta .app-sidebar {
+        display: none;
+    }
+}
+
+@media (max-width: 620px) {
+    .top-search {
+        width: auto;
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+}
+
+/* ===== Flota en vivo: el mapa sube y resalta en el dashboard ===== */
+.mapa-flota-seccion {
+    margin: 0 0 17px;
+}
+
+.mapa-card {
+    border-left: 4px solid var(--rojo-taller, #e10600);
+}
