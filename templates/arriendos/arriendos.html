@@ -14,6 +14,43 @@
     <a class="btn btn-primary" href="{% url 'arriendos:crear_arriendo' %}">Crear arriendo</a>
 </p>
 
+<form method="get" class="filtros-lista" role="search" aria-label="Filtrar arriendos">
+    <input type="hidden" name="ventana" value="{{ ventana_actual }}">
+    <p class="filtros-lista-busqueda">
+        <label for="filtro-q">Buscar</label>
+        <input type="search" name="q" id="filtro-q" value="{{ filtros.q }}" placeholder="Equipo o cliente">
+    </p>
+    <p>
+        <label for="filtro-cliente">Cliente</label>
+        <select name="cliente" id="filtro-cliente" onchange="this.form.submit()">
+            <option value="">Todos</option>
+            {% for cliente in clientes %}
+            <option value="{{ cliente.id }}"{% if filtros.cliente == cliente.id|stringformat:'s' %} selected{% endif %}>{{ cliente.razon_social }}</option>
+            {% endfor %}
+        </select>
+    </p>
+    <p>
+        <label for="filtro-estado">Estado</label>
+        <select name="estado" id="filtro-estado" onchange="this.form.submit()">
+            <option value="">Todos</option>
+            {% for valor, etiqueta in estados_bandeja %}
+            <option value="{{ valor }}"{% if filtros.estado == valor %} selected{% endif %}>{{ etiqueta }}</option>
+            {% endfor %}
+        </select>
+    </p>
+    <p class="filtros-lista-acciones">
+        <button type="submit" class="btn btn-primary">Filtrar</button>
+        {% if filtros.activos %}<a class="btn btn-secondary" href="{% url 'arriendos:arriendos' %}?ventana={{ ventana_actual }}">Limpiar</a>{% endif %}
+    </p>
+</form>
+
+{% if filtros.activos %}
+<div class="active-filter">
+    <span>Filtros activos: {{ filtros.resumen|join:" · " }}</span>
+    <a href="{% url 'arriendos:arriendos' %}?ventana={{ ventana_actual }}">Ver todos los arriendos</a>
+</div>
+{% endif %}
+
 <div class="bandeja-controles">
     <label for="selector-ventana">Mantener los arriendos ya resueltos por:</label>
     <select id="selector-ventana">
@@ -61,7 +98,7 @@
         </tr>
         {% empty %}
         <tr>
-            <td colspan="6">No hay arriendos pendientes.</td>
+            <td colspan="6">{% if filtros.activos %}No hay arriendos que coincidan con los filtros.{% else %}No hay arriendos pendientes.{% endif %}</td>
         </tr>
         {% endfor %}
     </tbody>

@@ -14,8 +14,8 @@
 </div>
 {% endif %}
 
-<form method="get" class="filtros-equipos" role="search" aria-label="Filtrar equipos">
-    <p class="filtros-equipos-busqueda">
+<form method="get" class="filtros-lista" role="search" aria-label="Filtrar equipos">
+    <p class="filtros-lista-busqueda">
         <label for="filtro-q">Buscar</label>
         <input type="search" name="q" id="filtro-q" value="{{ filtros.q }}" placeholder="Código, patente, marca o modelo">
     </p>
@@ -46,7 +46,7 @@
             {% endfor %}
         </select>
     </p>
-    <p class="filtros-equipos-acciones">
+    <p class="filtros-lista-acciones">
         <button type="submit" class="btn btn-primary">Filtrar</button>
         {% if filtros_activos %}<a class="btn btn-secondary" href="{% url 'flota:equipos' %}">Limpiar</a>{% endif %}
     </p>

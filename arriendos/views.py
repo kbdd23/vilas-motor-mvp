@@ -5,6 +5,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
+from cuentas.models import Cliente
 from cuentas.permisos import requiere_rol_gestion
 from flota.models import Equipo
 from flota.services import ESTADOS_SIN_DEVOLVER
@@ -12,6 +13,12 @@ from vilas_motor.ventanas import VENTANA_POR_DEFECTO, VENTANAS, dias_de_ventana
 
 from .forms import ArriendoForm, CerrarArriendoForm
 from .models import Arriendo
+
+ESTADOS_BANDEJA = [
+    ('VIGENTE', 'Vigente'),
+    ('SIN_DEVOLVER', 'Cerrado, falta devolución'),
+    ('CERRADO', 'Cerrado y devuelto'),
+]
 
 
 def lista_arriendos(request):
@@ -28,6 +35,17 @@ def lista_arriendos(request):
     clave_ventana = request.GET.get('ventana', VENTANA_POR_DEFECTO)
     limite = timezone.localdate() - timedelta(days=dias_de_ventana(clave_ventana))
 
+    cliente_id = request.GET.get('cliente') or ''
+    cliente = Cliente.objects.filter(pk=cliente_id).first() if cliente_id.isdigit() else None
+    if cliente is None:
+        cliente_id = ''
+
+    estado = request.GET.get('estado') or ''
+    if estado not in dict(ESTADOS_BANDEJA):
+        estado = ''
+
+    texto = (request.GET.get('q') or '').strip()
+
     candidatos = (
         Arriendo.objects.select_related('equipo', 'cliente')
         .filter(
@@ -37,6 +55,22 @@ def lista_arriendos(request):
         )
         .order_by('-fecha_inicio', '-id')
     )
+    if cliente is not None:
+        candidatos = candidatos.filter(cliente=cliente)
+    if estado == 'VIGENTE':
+        candidatos = candidatos.filter(fecha_termino__isnull=True)
+    elif estado == 'SIN_DEVOLVER':
+        candidatos = candidatos.filter(
+            fecha_termino__isnull=False, equipo__estado__in=ESTADOS_SIN_DEVOLVER
+        )
+    elif estado == 'CERRADO':
+        candidatos = candidatos.filter(fecha_termino__isnull=False).exclude(
+            equipo__estado__in=ESTADOS_SIN_DEVOLVER
+        )
+    if texto:
+        candidatos = candidatos.filter(
+            Q(equipo__codigo__icontains=texto) | Q(cliente__razon_social__icontains=texto)
+        )
 
     arriendos = []
     equipos_vistos = set()
@@ -45,10 +79,27 @@ def lista_arriendos(request):
             equipos_vistos.add(arriendo.equipo_id)
             arriendos.append(arriendo)
 
+    resumen = []
+    if cliente is not None:
+        resumen.append(f'Cliente: {cliente.razon_social}')
+    if estado:
+        resumen.append(f'Estado: {dict(ESTADOS_BANDEJA)[estado]}')
+    if texto:
+        resumen.append(f'Búsqueda: «{texto}»')
+
     return render(request, 'arriendos/arriendos.html', {
         'arriendos': arriendos,
         'ventanas': VENTANAS,
         'ventana_actual': clave_ventana,
+        'clientes': Cliente.objects.filter(arriendos__isnull=False).distinct().order_by('razon_social'),
+        'estados_bandeja': ESTADOS_BANDEJA,
+        'filtros': {
+            'cliente': cliente_id,
+            'estado': estado,
+            'q': texto,
+            'activos': bool(resumen),
+            'resumen': resumen,
+        },
     })
 
 

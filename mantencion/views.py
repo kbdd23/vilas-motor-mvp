@@ -1,16 +1,18 @@
 import uuid
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_POST
 
 from cuentas.permisos import puedeExportar, requiere_rol_exportador, requiere_rol_gestion
-from flota.models import Equipo
+from flota.models import Equipo, TipoEquipo
 from flota.services import mensajeDeBloqueo, puedeEntrarAMantencion
 from vilas_motor.exportacion import marca_de_tiempo, respuesta_excel
 
@@ -72,6 +74,104 @@ def lista_mantenciones(request):
     return render(request, 'mantencion/mantenciones.html', {'equipos': equipos})
 
 
+def _filtrar_ordenes(request):
+    """Órdenes de trabajo que cumplen los filtros de la pantalla.
+
+    La lista y la exportación a Excel usan la misma función: el archivo trae
+    exactamente lo que se está viendo.
+    """
+    estados_validos = dict(OrdenTrabajo.Estado.choices)
+    tipos_validos = dict(OrdenTrabajo.Tipo.choices)
+
+    estado = request.GET.get('estado') or ''
+    if estado != 'ABIERTAS' and estado not in estados_validos:
+        estado = ''
+
+    tipo = request.GET.get('tipo') or ''
+    if tipo not in tipos_validos:
+        tipo = ''
+
+    tipo_equipo_id = request.GET.get('tipo_equipo') or ''
+    tipo_equipo = (
+        TipoEquipo.objects.filter(pk=tipo_equipo_id).first()
+        if tipo_equipo_id.isdigit()
+        else None
+    )
+    if tipo_equipo is None:
+        tipo_equipo_id = ''
+
+    texto = (request.GET.get('q') or '').strip()
+
+    desde = (request.GET.get('desde') or '').strip()
+    hasta = (request.GET.get('hasta') or '').strip()
+    fecha_desde = parse_date(desde) if desde else None
+    fecha_hasta = parse_date(hasta) if hasta else None
+    if fecha_desde is None:
+        desde = ''
+    if fecha_hasta is None:
+        hasta = ''
+
+    ordenes = OrdenTrabajo.objects.select_related('equipo', 'servicio_plan').order_by('-id')
+    if estado == 'ABIERTAS':
+        ordenes = ordenes.exclude(estado=OrdenTrabajo.Estado.CERRADA)
+    elif estado:
+        ordenes = ordenes.filter(estado=estado)
+    if tipo:
+        ordenes = ordenes.filter(tipo=tipo)
+    if tipo_equipo is not None:
+        ordenes = ordenes.filter(equipo__tipo_equipo=tipo_equipo)
+    if texto:
+        ordenes = ordenes.filter(
+            Q(numero_ot__icontains=texto)
+            | Q(equipo__codigo__icontains=texto)
+            | Q(servicio_plan__nombre__icontains=texto)
+        )
+    if fecha_desde:
+        ordenes = ordenes.filter(fecha_programada__gte=fecha_desde)
+    if fecha_hasta:
+        ordenes = ordenes.filter(fecha_programada__lte=fecha_hasta)
+
+    resumen = []
+    if estado == 'ABIERTAS':
+        resumen.append('Estado: Abiertas (programadas o en curso)')
+    elif estado:
+        resumen.append(f'Estado: {estados_validos[estado]}')
+    if tipo:
+        resumen.append(f'Tipo: {tipos_validos[tipo]}')
+    if tipo_equipo is not None:
+        resumen.append(f'Tipo de equipo: {tipo_equipo.nombre}')
+    if texto:
+        resumen.append(f'Búsqueda: «{texto}»')
+    if desde:
+        resumen.append(f'Programada desde: {desde}')
+    if hasta:
+        resumen.append(f'Programada hasta: {hasta}')
+
+    parametros = {
+        'estado': estado,
+        'tipo': tipo,
+        'tipo_equipo': tipo_equipo_id,
+        'q': texto,
+        'desde': desde,
+        'hasta': hasta,
+    }
+    filtros = {
+        'estado': estado,
+        'tipo': tipo,
+        'tipo_equipo': tipo_equipo_id,
+        'q': texto,
+        'desde': desde,
+        'hasta': hasta,
+        'activos': bool(resumen),
+        'resumen': resumen,
+        'querystring': urlencode({k: v for k, v in parametros.items() if v}),
+        'estados': OrdenTrabajo.Estado.choices,
+        'tipos': OrdenTrabajo.Tipo.choices,
+        'tipos_equipo': TipoEquipo.objects.order_by('nombre'),
+    }
+    return ordenes, filtros
+
+
 def _render_lista(request, form_orden=None, abrir_orden=False):
     """Arma la lista de OTs, con el diálogo de alta listo para usar.
 
@@ -79,14 +179,7 @@ def _render_lista(request, form_orden=None, abrir_orden=False):
     El diálogo se abre solo cuando el POST no pasó la validación, para que el error
     quede a la vista; en el caso normal lo abre el navegador.
     """
-    filtro_estado = request.GET.get('estado')
-    ordenes = OrdenTrabajo.objects.select_related('equipo', 'servicio_plan').order_by('-id')
-    if filtro_estado == 'ABIERTAS':
-        ordenes = ordenes.exclude(estado=OrdenTrabajo.Estado.CERRADA)
-        etiqueta_filtro = 'Órdenes abiertas'
-    else:
-        filtro_estado = None
-        etiqueta_filtro = None
+    ordenes, filtros = _filtrar_ordenes(request)
     if form_orden is None:
         initial = {'equipo': request.GET.get('equipo')}
         if request.GET.get('servicio'):
@@ -96,8 +189,9 @@ def _render_lista(request, form_orden=None, abrir_orden=False):
         'ordenes': ordenes,
         'form_orden': form_orden,
         'abrir_orden': abrir_orden,
-        'filtro_estado': filtro_estado,
-        'etiqueta_filtro': etiqueta_filtro,
+        'filtros': filtros,
+        'filtros_activos': filtros['activos'],
+        'filtros_querystring': filtros['querystring'],
         'puede_exportar': puedeExportar(request.user),
     })
 
@@ -470,15 +564,14 @@ def borrar_orden(request, pk):
 def exportar_ordenes(request):
     """Descarga el historial de órdenes de trabajo en Excel.
 
-    Respeta el filtro de la pantalla: si se están viendo solo las abiertas, el
-    archivo trae solo las abiertas.
+    Respeta los filtros de la pantalla: el archivo trae exactamente lo que se
+    está viendo.
     """
-    filtro_estado = request.GET.get('estado')
-    ordenes = OrdenTrabajo.objects.select_related('equipo__tipo_equipo', 'servicio_plan').order_by('-id')
-
-    if filtro_estado == 'ABIERTAS':
-        ordenes = ordenes.exclude(estado=OrdenTrabajo.Estado.CERRADA)
+    ordenes, filtros = _filtrar_ordenes(request)
+    if filtros['estado'] == 'ABIERTAS':
         sufijo = '_abiertas'
+    elif filtros['activos']:
+        sufijo = '_filtrado'
     else:
         sufijo = ''
 

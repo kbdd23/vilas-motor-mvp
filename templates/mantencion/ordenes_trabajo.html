@@ -5,16 +5,66 @@
 
 {% block content %}
 <h1>Órdenes de trabajo</h1>
-<p class="page-subtitle">{% if etiqueta_filtro %}{{ etiqueta_filtro }}: programadas o en curso.{% else %}Mantenciones programadas y ejecutadas.{% endif %}</p>
+<p class="page-subtitle">{% if filtros_activos %}Mostrando {{ ordenes|length }} orden{{ ordenes|length|pluralize:"es" }} con los filtros aplicados.{% else %}Mantenciones programadas y ejecutadas.{% endif %}</p>
 
-{% if filtro_estado %}
-<div class="active-filter"><span>Filtro activo: {{ etiqueta_filtro }}</span><a href="{% url 'mantencion:ordenes_trabajo' %}">Ver todas las órdenes</a></div>
+<form method="get" class="filtros-lista" role="search" aria-label="Filtrar órdenes de trabajo">
+    <p class="filtros-lista-busqueda">
+        <label for="filtro-q">Buscar</label>
+        <input type="search" name="q" id="filtro-q" value="{{ filtros.q }}" placeholder="N° OT, código de equipo o servicio">
+    </p>
+    <p>
+        <label for="filtro-estado">Estado</label>
+        <select name="estado" id="filtro-estado" onchange="this.form.submit()">
+            <option value="">Todos</option>
+            <option value="ABIERTAS"{% if filtros.estado == 'ABIERTAS' %} selected{% endif %}>Abiertas (programadas o en curso)</option>
+            {% for valor, etiqueta in filtros.estados %}
+            <option value="{{ valor }}"{% if filtros.estado == valor %} selected{% endif %}>{{ etiqueta }}</option>
+            {% endfor %}
+        </select>
+    </p>
+    <p>
+        <label for="filtro-tipo">Tipo</label>
+        <select name="tipo" id="filtro-tipo" onchange="this.form.submit()">
+            <option value="">Todos</option>
+            {% for valor, etiqueta in filtros.tipos %}
+            <option value="{{ valor }}"{% if filtros.tipo == valor %} selected{% endif %}>{{ etiqueta }}</option>
+            {% endfor %}
+        </select>
+    </p>
+    <p>
+        <label for="filtro-tipo-equipo">Tipo de equipo</label>
+        <select name="tipo_equipo" id="filtro-tipo-equipo" onchange="this.form.submit()">
+            <option value="">Todos</option>
+            {% for tipo in filtros.tipos_equipo %}
+            <option value="{{ tipo.id }}"{% if filtros.tipo_equipo == tipo.id|stringformat:'s' %} selected{% endif %}>{{ tipo.nombre }}</option>
+            {% endfor %}
+        </select>
+    </p>
+    <p>
+        <label for="filtro-desde">Programada desde</label>
+        <input type="date" name="desde" id="filtro-desde" value="{{ filtros.desde }}">
+    </p>
+    <p>
+        <label for="filtro-hasta">Programada hasta</label>
+        <input type="date" name="hasta" id="filtro-hasta" value="{{ filtros.hasta }}">
+    </p>
+    <p class="filtros-lista-acciones">
+        <button type="submit" class="btn btn-primary">Filtrar</button>
+        {% if filtros_activos %}<a class="btn btn-secondary" href="{% url 'mantencion:ordenes_trabajo' %}">Limpiar</a>{% endif %}
+    </p>
+</form>
+
+{% if filtros_activos %}
+<div class="active-filter">
+    <span>Filtros activos: {{ filtros.resumen|join:" · " }}</span>
+    <a href="{% url 'mantencion:ordenes_trabajo' %}">Ver todas las órdenes</a>
+</div>
 {% endif %}
 
 <p>
     <button type="button" class="btn btn-primary" data-abrir-orden>Crear OT</button>
     {% if puede_exportar %}
-    <a class="btn btn-excel" href="{% url 'mantencion:exportar_ordenes' %}{% if filtro_estado %}?estado={{ filtro_estado }}{% endif %}">Exportar Excel</a>
+    <a class="btn btn-excel" href="{% url 'mantencion:exportar_ordenes' %}{% if filtros_activos %}?{{ filtros_querystring }}{% endif %}">Exportar Excel</a>
     {% endif %}
 </p>
 
@@ -72,7 +122,7 @@
         </tr>
         {% empty %}
         <tr>
-            <td colspan="7">No hay órdenes de trabajo registradas.</td>
+            <td colspan="7">{% if filtros_activos %}No hay órdenes que coincidan con los filtros.{% else %}No hay órdenes de trabajo registradas.{% endif %}</td>
         </tr>
         {% endfor %}
     </tbody>
