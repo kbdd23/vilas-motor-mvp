@@ -31,14 +31,53 @@ from .services import pronosticoMantencion, registrarCierreDeOrden
 
 
 def lista_planes(request):
-    """Planes de mantención y sus servicios por tipo de equipo."""
+    """Planes y servicios por tipo de equipo, con filtros por tipo y texto."""
+    tipos = TipoEquipo.objects.order_by('nombre')
+    tipo_equipo_id = request.GET.get('tipo_equipo') or ''
+    tipo_equipo = tipos.filter(pk=tipo_equipo_id).first() if tipo_equipo_id.isdigit() else None
+    if tipo_equipo is None:
+        tipo_equipo_id = ''
+    texto = (request.GET.get('q') or '').strip()
+
     planes = PlanMantencion.objects.select_related('tipo_equipo').annotate(
         total_servicios=Count('servicios')
     ).order_by('nombre')
     servicios = ServicioPlan.objects.select_related('plan__tipo_equipo').annotate(
         total_ots=Count('ordenes_trabajo')
     ).order_by('intervalo_horas')
-    return render(request, 'mantencion/planes.html', {'planes': planes, 'servicios': servicios})
+    if tipo_equipo is not None:
+        planes = planes.filter(tipo_equipo=tipo_equipo)
+        servicios = servicios.filter(plan__tipo_equipo=tipo_equipo)
+    if texto:
+        planes = planes.filter(Q(nombre__icontains=texto) | Q(tipo_equipo__nombre__icontains=texto))
+        servicios = servicios.filter(Q(nombre__icontains=texto) | Q(plan__nombre__icontains=texto))
+
+    resumen = []
+    if tipo_equipo is not None:
+        resumen.append(f'Tipo de equipo: {tipo_equipo.nombre}')
+    if texto:
+        resumen.append(f'Búsqueda: «{texto}»')
+    filtros = {
+        'tipo_equipo': tipo_equipo_id,
+        'q': texto,
+        'activos': bool(resumen),
+        'resumen': resumen,
+        'tipos': tipos,
+    }
+    return render(request, 'mantencion/planes.html', {
+        'planes': planes,
+        'servicios': servicios,
+        'filtros': filtros,
+        'filtros_activos': filtros['activos'],
+    })
+
+
+ALERTAS_MANTENCION = [
+    ('VENCIDO', 'Vencida'),
+    ('POR_VENCER', 'Por vencer'),
+    ('AL_DIA', 'Al día'),
+    ('SIN_PLAN', 'Sin plan'),
+]
 
 
 def lista_mantenciones(request):
@@ -46,14 +85,49 @@ def lista_mantenciones(request):
 
     Es la vista operativa del taller: lo primero que se mira de una máquina en
     mantenimiento es su plan, su horómetro y cuánto falta para la próxima
-    mantención, además de la OT que la tiene en el taller.
+    mantención, además de la OT que la tiene en el taller. Se puede filtrar
+    por tipo de equipo, marca, vencimiento y texto.
     """
-    equipos = list(
+    tipos = TipoEquipo.objects.order_by('nombre')
+    marcas = list(
+        Equipo.objects.exclude(marca__isnull=True).exclude(marca='')
+        .values_list('marca', flat=True).distinct().order_by('marca')
+    )
+    tipo_equipo_id = request.GET.get('tipo_equipo') or ''
+    tipo_equipo = tipos.filter(pk=tipo_equipo_id).first() if tipo_equipo_id.isdigit() else None
+    if tipo_equipo is None:
+        tipo_equipo_id = ''
+
+    marca = (request.GET.get('marca') or '').strip()
+    if marca not in marcas:
+        marca = ''
+
+    alerta = request.GET.get('alerta') or ''
+    if alerta not in dict(ALERTAS_MANTENCION):
+        alerta = ''
+
+    texto = (request.GET.get('q') or '').strip()
+
+    consulta = (
         Equipo.objects.filter(estado=Equipo.Estado.EN_MANTENIMIENTO)
         .select_related('tipo_equipo')
         .order_by('codigo')
     )
+    if tipo_equipo is not None:
+        consulta = consulta.filter(tipo_equipo=tipo_equipo)
+    if marca:
+        consulta = consulta.filter(marca=marca)
+    if texto:
+        consulta = consulta.filter(
+            Q(codigo__icontains=texto)
+            | Q(patente__icontains=texto)
+            | Q(marca__icontains=texto)
+            | Q(modelo__icontains=texto)
+        )
+    equipos = list(consulta)
     pronosticos = pronosticoMantencion(equipos)
+    if alerta:
+        equipos = [equipo for equipo in equipos if pronosticos[equipo.id]['alerta'] == alerta]
     planes_por_tipo = {}
     for plan in PlanMantencion.objects.filter(
         tipo_equipo__in={equipo.tipo_equipo_id for equipo in equipos}
@@ -71,7 +145,32 @@ def lista_mantenciones(request):
         equipo.mantencion = pronosticos[equipo.id]
         equipo.plan_mantencion = planes_por_tipo.get(equipo.tipo_equipo_id)
         equipo.ot_abierta = abiertas.get(equipo.id)
-    return render(request, 'mantencion/mantenciones.html', {'equipos': equipos})
+
+    resumen = []
+    if tipo_equipo is not None:
+        resumen.append(f'Tipo de equipo: {tipo_equipo.nombre}')
+    if marca:
+        resumen.append(f'Marca: {marca}')
+    if alerta:
+        resumen.append(f'Vencimiento: {dict(ALERTAS_MANTENCION)[alerta]}')
+    if texto:
+        resumen.append(f'Búsqueda: «{texto}»')
+    filtros = {
+        'tipo_equipo': tipo_equipo_id,
+        'marca': marca,
+        'alerta': alerta,
+        'q': texto,
+        'activos': bool(resumen),
+        'resumen': resumen,
+        'tipos': tipos,
+        'marcas': marcas,
+        'alertas': ALERTAS_MANTENCION,
+    }
+    return render(request, 'mantencion/mantenciones.html', {
+        'equipos': equipos,
+        'filtros': filtros,
+        'filtros_activos': filtros['activos'],
+    })
 
 
 def _filtrar_ordenes(request):

@@ -4,7 +4,52 @@
 
 {% block content %}
 <h1>Mantenciones</h1>
-<p class="page-subtitle">Equipos en mantenimiento ahora: plan, horómetro o kilometraje, próxima mantención y OT abierta.</p>
+<p class="page-subtitle">{% if filtros_activos %}Mostrando {{ equipos|length }} equipo{{ equipos|length|pluralize:"s" }} con los filtros aplicados.{% else %}Equipos en mantenimiento ahora: plan, horómetro o kilometraje, próxima mantención y OT abierta.{% endif %}</p>
+
+<form method="get" class="filtros-lista" role="search" aria-label="Filtrar mantenciones">
+    <p class="filtros-lista-busqueda">
+        <label for="filtro-q">Buscar</label>
+        <input type="search" name="q" id="filtro-q" value="{{ filtros.q }}" placeholder="Código, patente, marca o modelo">
+    </p>
+    <p>
+        <label for="filtro-tipo-equipo">Tipo de equipo</label>
+        <select name="tipo_equipo" id="filtro-tipo-equipo" onchange="this.form.submit()">
+            <option value="">Todos</option>
+            {% for tipo in filtros.tipos %}
+            <option value="{{ tipo.id }}"{% if filtros.tipo_equipo == tipo.id|stringformat:'s' %} selected{% endif %}>{{ tipo.nombre }}</option>
+            {% endfor %}
+        </select>
+    </p>
+    <p>
+        <label for="filtro-marca">Marca</label>
+        <select name="marca" id="filtro-marca" onchange="this.form.submit()">
+            <option value="">Todas</option>
+            {% for marca in filtros.marcas %}
+            <option value="{{ marca }}"{% if filtros.marca == marca %} selected{% endif %}>{{ marca }}</option>
+            {% endfor %}
+        </select>
+    </p>
+    <p>
+        <label for="filtro-alerta">Vencimiento</label>
+        <select name="alerta" id="filtro-alerta" onchange="this.form.submit()">
+            <option value="">Todos</option>
+            {% for valor, etiqueta in filtros.alertas %}
+            <option value="{{ valor }}"{% if filtros.alerta == valor %} selected{% endif %}>{{ etiqueta }}</option>
+            {% endfor %}
+        </select>
+    </p>
+    <p class="filtros-lista-acciones">
+        <button type="submit" class="btn btn-primary">Filtrar</button>
+        {% if filtros_activos %}<a class="btn btn-secondary" href="{% url 'mantencion:mantenciones' %}">Limpiar</a>{% endif %}
+    </p>
+</form>
+
+{% if filtros_activos %}
+<div class="active-filter">
+    <span>Filtros activos: {{ filtros.resumen|join:" · " }}</span>
+    <a href="{% url 'mantencion:mantenciones' %}">Ver todas las mantenciones</a>
+</div>
+{% endif %}
 
 <div class="mantenciones-lista">
     {% for equipo in equipos %}
@@ -65,7 +110,7 @@
         </dl>
     </article>
     {% empty %}
-    <p class="mensaje-vacio">No hay equipos en mantenimiento.</p>
+    <p class="mensaje-vacio">{% if filtros_activos %}No hay equipos en mantenimiento que coincidan con los filtros.{% else %}No hay equipos en mantenimiento.{% endif %}</p>
     {% endfor %}
 </div>
 {% endblock %}

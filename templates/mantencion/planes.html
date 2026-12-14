@@ -5,7 +5,34 @@
 
 {% block content %}
 <h1>Planes de mantención</h1>
-<p class="page-subtitle">Planes y servicios por tipo de equipo.</p>
+<p class="page-subtitle">{% if filtros_activos %}Mostrando {{ planes|length }} plan{{ planes|length|pluralize:"es" }} y {{ servicios|length }} servicio{{ servicios|length|pluralize:"s" }} con los filtros aplicados.{% else %}Planes y servicios por tipo de equipo.{% endif %}</p>
+
+<form method="get" class="filtros-lista" role="search" aria-label="Filtrar planes y servicios">
+    <p class="filtros-lista-busqueda">
+        <label for="filtro-q">Buscar</label>
+        <input type="search" name="q" id="filtro-q" value="{{ filtros.q }}" placeholder="Plan, servicio o tipo de equipo">
+    </p>
+    <p>
+        <label for="filtro-tipo-equipo">Tipo de equipo</label>
+        <select name="tipo_equipo" id="filtro-tipo-equipo" onchange="this.form.submit()">
+            <option value="">Todos</option>
+            {% for tipo in filtros.tipos %}
+            <option value="{{ tipo.id }}"{% if filtros.tipo_equipo == tipo.id|stringformat:'s' %} selected{% endif %}>{{ tipo.nombre }}</option>
+            {% endfor %}
+        </select>
+    </p>
+    <p class="filtros-lista-acciones">
+        <button type="submit" class="btn btn-primary">Filtrar</button>
+        {% if filtros_activos %}<a class="btn btn-secondary" href="{% url 'mantencion:planes' %}">Limpiar</a>{% endif %}
+    </p>
+</form>
+
+{% if filtros_activos %}
+<div class="active-filter">
+    <span>Filtros activos: {{ filtros.resumen|join:" · " }}</span>
+    <a href="{% url 'mantencion:planes' %}">Ver todos los planes</a>
+</div>
+{% endif %}
 
 <p>
     <a class="btn btn-primary" href="{% url 'mantencion:crear_plan' %}">Crear plan</a>
@@ -40,7 +67,7 @@
         </tr>
         {% empty %}
         <tr>
-            <td colspan="4">No hay planes registrados.</td>
+            <td colspan="4">{% if filtros_activos %}No hay planes que coincidan con los filtros.{% else %}No hay planes registrados.{% endif %}</td>
         </tr>
         {% endfor %}
     </tbody>
@@ -74,7 +101,7 @@
         </tr>
         {% empty %}
         <tr>
-            <td colspan="4">No hay servicios registrados.</td>
+            <td colspan="4">{% if filtros_activos %}No hay servicios que coincidan con los filtros.{% else %}No hay servicios registrados.{% endif %}</td>
         </tr>
         {% endfor %}
     </tbody>
