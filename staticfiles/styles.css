@@ -2705,6 +2705,75 @@ th[aria-sort="descending"] .sort-button::after {
     white-space: nowrap;
 }
 
+/* ===== Filtros de la lista de Equipos ===== */
+.filtros-equipos {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px 12px;
+    margin: 0 0 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: var(--sombra);
+}
+
+.filtros-equipos p {
+    display: grid;
+    gap: 3px;
+    margin: 0;
+    flex: 1 1 150px;
+}
+
+.filtros-equipos p.filtros-equipos-busqueda {
+    flex: 2 1 240px;
+}
+
+.filtros-equipos label {
+    color: var(--muted);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.filtros-equipos input,
+.filtros-equipos select {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+}
+
+.filtros-equipos input:focus,
+.filtros-equipos select:focus {
+    outline: none;
+    border-color: var(--naranja);
+}
+
+.filtros-equipos p.filtros-equipos-acciones {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 8px;
+}
+
+.filtros-equipos-acciones .btn {
+    min-height: 37px;
+    display: inline-flex;
+    align-items: center;
+}
+
+[data-theme="dark"] .filtros-equipos input,
+[data-theme="dark"] .filtros-equipos select {
+    background: #232326;
+    color: #f3f3f5;
+    border-color: #4d4d56;
+}
+
 .drawer-formulario select:disabled,
 .drawer-formulario input:disabled,
 .drawer-formulario textarea:disabled {

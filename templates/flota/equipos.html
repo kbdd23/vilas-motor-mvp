@@ -5,7 +5,7 @@
 
 {% block content %}
 <h1>Equipos</h1>
-<p class="page-subtitle">{% if estado_filtrado %}Mostrando: {{ etiqueta_estado_filtrado }}.{% else %}Inventario completo de la flota.{% endif %}</p>
+<p class="page-subtitle">{% if filtros_activos %}Mostrando {{ equipos|length }} equipo{{ equipos|length|pluralize:"s" }} con los filtros aplicados.{% else %}Inventario completo de la flota.{% endif %}</p>
 
 {% if vencidos %}
 <div class="aviso aviso-alerta" role="alert">
@@ -14,14 +14,55 @@
 </div>
 {% endif %}
 
-{% if estado_filtrado %}
-<div class="active-filter"><span>Filtro activo: {{ etiqueta_estado_filtrado }}</span><a href="{% url 'flota:equipos' %}">Ver toda la flota</a></div>
+<form method="get" class="filtros-equipos" role="search" aria-label="Filtrar equipos">
+    <p class="filtros-equipos-busqueda">
+        <label for="filtro-q">Buscar</label>
+        <input type="search" name="q" id="filtro-q" value="{{ filtros.q }}" placeholder="Código, patente, marca o modelo">
+    </p>
+    <p>
+        <label for="filtro-estado">Estado</label>
+        <select name="estado" id="filtro-estado" onchange="this.form.submit()">
+            <option value="">Todos</option>
+            {% for valor, etiqueta in estados %}
+            <option value="{{ valor }}"{% if filtros.estado == valor %} selected{% endif %}>{{ etiqueta }}</option>
+            {% endfor %}
+        </select>
+    </p>
+    <p>
+        <label for="filtro-tipo">Tipo</label>
+        <select name="tipo" id="filtro-tipo" onchange="this.form.submit()">
+            <option value="">Todos</option>
+            {% for tipo in filtros.tipos %}
+            <option value="{{ tipo.id }}"{% if filtros.tipo == tipo.id|stringformat:'s' %} selected{% endif %}>{{ tipo.nombre }}</option>
+            {% endfor %}
+        </select>
+    </p>
+    <p>
+        <label for="filtro-marca">Marca</label>
+        <select name="marca" id="filtro-marca" onchange="this.form.submit()">
+            <option value="">Todas</option>
+            {% for marca in filtros.marcas %}
+            <option value="{{ marca }}"{% if filtros.marca == marca %} selected{% endif %}>{{ marca }}</option>
+            {% endfor %}
+        </select>
+    </p>
+    <p class="filtros-equipos-acciones">
+        <button type="submit" class="btn btn-primary">Filtrar</button>
+        {% if filtros_activos %}<a class="btn btn-secondary" href="{% url 'flota:equipos' %}">Limpiar</a>{% endif %}
+    </p>
+</form>
+
+{% if filtros_activos %}
+<div class="active-filter">
+    <span>Filtros activos: {{ filtros.resumen|join:" · " }}</span>
+    <a href="{% url 'flota:equipos' %}">Ver toda la flota</a>
+</div>
 {% endif %}
 
 <p>
     <a class="btn btn-primary" href="{% url 'flota:crear_equipo' %}">Crear equipo</a>
     {% if puede_exportar %}
-    <a class="btn btn-excel" href="{% url 'flota:exportar_flota' %}{% if estado_filtrado %}?estado={{ estado_filtrado }}{% endif %}">Exportar Excel</a>
+    <a class="btn btn-excel" href="{% url 'flota:exportar_flota' %}{% if filtros_activos %}?{{ filtros_querystring }}{% endif %}">Exportar Excel</a>
     {% endif %}
 </p>
 
@@ -116,7 +157,7 @@
         </tr>
         {% empty %}
         <tr>
-            <td colspan="10">No hay equipos registrados.</td>
+            <td colspan="10">{% if filtros_activos %}No hay equipos que coincidan con los filtros.{% else %}No hay equipos registrados.{% endif %}</td>
         </tr>
         {% endfor %}
     </tbody>

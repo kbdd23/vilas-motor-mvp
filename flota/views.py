@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -21,19 +22,79 @@ from .models import Equipo, TipoEquipo
 from .services import ESTADOS_SIN_DEVOLVER
 
 
+def _filtrar_equipos(request):
+    """Equipos que cumplen los filtros de la pantalla: estado, tipo, marca y texto.
+
+    La lista y la exportación a Excel usan la misma función, así el archivo
+    respeta exactamente lo que se está viendo en pantalla.
+    """
+    estados_validos = dict(Equipo.Estado.choices)
+    estado = request.GET.get('estado') or ''
+    if estado not in estados_validos:
+        estado = ''
+
+    tipo_id = request.GET.get('tipo') or ''
+    tipo = TipoEquipo.objects.filter(pk=tipo_id).first() if tipo_id.isdigit() else None
+    if tipo is None:
+        tipo_id = ''
+
+    marca = (request.GET.get('marca') or '').strip()
+    marcas = list(
+        Equipo.objects.exclude(marca__isnull=True).exclude(marca='')
+        .values_list('marca', flat=True).distinct().order_by('marca')
+    )
+    if marca not in marcas:
+        marca = ''
+
+    texto = (request.GET.get('q') or '').strip()
+
+    equipos = Equipo.objects.select_related('tipo_equipo').order_by('codigo')
+    if estado:
+        equipos = equipos.filter(estado=estado)
+    if tipo is not None:
+        equipos = equipos.filter(tipo_equipo=tipo)
+    if marca:
+        equipos = equipos.filter(marca=marca)
+    if texto:
+        equipos = equipos.filter(
+            Q(codigo__icontains=texto)
+            | Q(patente__icontains=texto)
+            | Q(marca__icontains=texto)
+            | Q(modelo__icontains=texto)
+            | Q(numero_serie__icontains=texto)
+        )
+
+    resumen = []
+    if estado:
+        resumen.append(f'Estado: {estados_validos[estado]}')
+    if tipo is not None:
+        resumen.append(f'Tipo: {tipo.nombre}')
+    if marca:
+        resumen.append(f'Marca: {marca}')
+    if texto:
+        resumen.append(f'Búsqueda: «{texto}»')
+
+    filtros = {
+        'estado': estado,
+        'tipo': tipo_id,
+        'marca': marca,
+        'q': texto,
+        'activos': bool(resumen),
+        'resumen': resumen,
+        'marcas': marcas,
+        'tipos': TipoEquipo.objects.order_by('nombre'),
+        'estados_validos': estados_validos,
+    }
+    return equipos, filtros
+
+
 def lista_equipos(request):
-    """Inventario de la flota: listado de equipos con su estado y horómetro.
+    """Inventario de la flota con filtros por estado, tipo, marca y texto.
 
     El desplegable de "Cambiar estado" sale de acá para que la pantalla y el modelo
     no puedan discrepar sobre qué estados existen.
     """
-    estado = request.GET.get('estado')
-    estados_validos = dict(Equipo.Estado.choices)
-    equipos = Equipo.objects.select_related('tipo_equipo').order_by('codigo')
-    if estado in estados_validos:
-        equipos = equipos.filter(estado=estado)
-    else:
-        estado = None
+    equipos, filtros = _filtrar_equipos(request)
     equipos = list(equipos)
     pronosticos = pronosticoMantencion(equipos)
     # Plan de mantención de cada tipo de equipo (el primero creado, si hay varios),
@@ -70,8 +131,11 @@ def lista_equipos(request):
     return render(request, 'flota/equipos.html', {
         'equipos': equipos,
         'estados': Equipo.Estado.choices,
-        'estado_filtrado': estado,
-        'etiqueta_estado_filtrado': estados_validos.get(estado),
+        'estado_filtrado': filtros['estado'] or None,
+        'etiqueta_estado_filtrado': filtros['estados_validos'].get(filtros['estado']),
+        'filtros': filtros,
+        'filtros_activos': filtros['activos'],
+        'filtros_querystring': request.GET.urlencode(),
         'puede_exportar': puedeExportar(request.user),
         'puede_gestionar': puedeGestionar(request.user),
         'servicios_por_tipo': servicios_por_tipo,
@@ -242,19 +306,17 @@ def posiciones_flota(request):
 @login_required
 @requiere_rol_exportador
 def exportar_flota(request):
-    """Descarga el inventario en Excel, con el mismo filtro de la pantalla.
+    """Descarga el inventario en Excel, con los mismos filtros de la pantalla.
 
-    Si la lista está filtrada por estado, el archivo trae solo esos equipos: un
-    export que ignora el filtro miente sobre lo que el usuario está viendo.
+    Si la lista está filtrada, el archivo trae solo esos equipos: un export que
+    ignora el filtro miente sobre lo que el usuario está viendo.
     """
-    estado = request.GET.get('estado')
-    equipos = Equipo.objects.select_related('tipo_equipo').order_by('codigo')
-
-    if estado in dict(Equipo.Estado.choices):
-        equipos = equipos.filter(estado=estado)
-        sufijo = f'_{estado.lower()}'
-    else:
-        sufijo = ''
+    equipos, filtros = _filtrar_equipos(request)
+    sufijo = ''
+    if filtros['estado']:
+        sufijo += f"_{filtros['estado'].lower()}"
+    if filtros['activos'] and not sufijo:
+        sufijo = '_filtrado'
 
     libro = construir_libro_flota(equipos)
     return respuesta_excel(libro, f'flota{sufijo}_{marca_de_tiempo()}.xlsx')
