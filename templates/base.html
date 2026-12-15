@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{% static 'styles.css' %}?v=20261214-8">
+    <link rel="stylesheet" href="{% static 'styles.css' %}?v=20261214-9">
     {% block extra_css %}{% endblock %}
 </head>
 <body class="{% if user.is_authenticated %}app-body{% endif %}">
@@ -52,7 +52,17 @@
     {% block content %}{% endblock %}
 </main>
 
-{% if messages %}<div class="toast-contenedor">{% for mensaje in messages %}<div class="toast toast-{{ mensaje.tags }}" role="status">{{ mensaje }}</div>{% endfor %}</div>{% endif %}
+{% if messages %}
+<div class="notificacion" id="notificacion" role="alertdialog" aria-modal="true" aria-labelledby="notificacion-etiqueta">
+    <div class="notificacion-panel">
+        <p class="notificacion-etiqueta" id="notificacion-etiqueta">Notificación</p>
+        {% for mensaje in messages %}
+        <p class="notificacion-mensaje notificacion-{{ mensaje.tags }}">{{ mensaje }}</p>
+        {% endfor %}
+        <button type="button" class="btn btn-primary notificacion-confirmar" id="notificacion-confirmar">Confirmar</button>
+    </div>
+</div>
+{% endif %}
 
 {% if user.is_authenticated %}</div>{% else %}<footer class="site-footer"><div class="container"><span>Vilas Motor — Sistema de gestión de mantenimiento</span></div></footer>{% endif %}
 <script src="{% static 'js/toasts.js' %}"></script>

@@ -937,40 +937,116 @@ td a:hover {
     }
 }
 
-/* ===== Toasts ===== */
-/* Avisos que viajan con la página y se van solos. El servidor los escribe, así que
-   sobreviven al redirect del POST que no pasó. */
-.toast-contenedor {
+/* ===== Notificación de pantalla completa ===== */
+/* El servidor escribe el aviso (django.contrib.messages) y viaja con la página,
+   así que sobrevive al redirect del POST. Ocupa toda la pantalla y espera a que
+   la persona lo confirme, para que una acción importante no pase inadvertida. */
+.notificacion {
     position: fixed;
-    right: 20px;
-    bottom: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    z-index: 1000;
-    max-width: min(420px, calc(100vw - 40px));
+    inset: 0;
+    z-index: 1200;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: rgba(4, 10, 7, .72);
+    backdrop-filter: blur(3px);
 }
 
-.toast {
-    padding: 14px 18px;
-    border-radius: 10px;
-    border-left: 4px solid var(--acento-borde);
+.notificacion-panel {
+    width: min(560px, 100%);
+    padding: 30px 28px 24px;
+    border: 1px solid var(--border);
+    border-top: 4px solid #157f3b;
     background: var(--surface);
     color: var(--text);
-    box-shadow: var(--sombra-hover);
-    font-size: 14px;
-    line-height: 1.4;
-    opacity: 1;
-    transition: opacity 0.4s ease, transform 0.4s ease;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .35);
+    text-align: center;
 }
 
-.toast-error {
-    border-left-color: #b30000;
+.notificacion-panel:has(.notificacion-error) {
+    border-top-color: #b30000;
 }
 
-.toast-saliendo {
-    opacity: 0;
-    transform: translateY(8px);
+.notificacion-panel:has(.notificacion-warning) {
+    border-top-color: #d98a00;
+}
+
+.notificacion-panel:has(.notificacion-info) {
+    border-top-color: #1f4fd1;
+}
+
+.notificacion-etiqueta {
+    margin: 0 0 12px;
+    color: var(--muted);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+}
+
+.notificacion-mensaje {
+    margin: 0 0 22px;
+    font-size: 21px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.notificacion-success {
+    color: #157f3b;
+}
+
+.notificacion-error {
+    color: #b30000;
+}
+
+.notificacion-warning {
+    color: #a86500;
+}
+
+.notificacion-info {
+    color: #1f4fd1;
+}
+
+.notificacion-confirmar {
+    min-width: 170px;
+    padding: 11px 22px;
+    font-size: 15px;
+}
+
+[data-theme="dark"] .notificacion-panel {
+    background: #17171a;
+    border-color: #36363a;
+    border-top-color: #57d98a;
+    color: #f3f3f5;
+}
+
+[data-theme="dark"] .notificacion-panel:has(.notificacion-error) {
+    border-top-color: #ff716c;
+}
+
+[data-theme="dark"] .notificacion-panel:has(.notificacion-warning) {
+    border-top-color: #ffb347;
+}
+
+[data-theme="dark"] .notificacion-panel:has(.notificacion-info) {
+    border-top-color: #7ea6ff;
+}
+
+[data-theme="dark"] .notificacion-success {
+    color: #57d98a;
+}
+
+[data-theme="dark"] .notificacion-error {
+    color: #ff716c;
+}
+
+[data-theme="dark"] .notificacion-warning {
+    color: #ffb347;
+}
+
+[data-theme="dark"] .notificacion-info {
+    color: #7ea6ff;
 }
 
 /* ===== Interfaz operativa compacta ===== */
@@ -2657,14 +2733,6 @@ th[aria-sort="descending"] .sort-button::after {
     background: #48191c;
     color: #ffb1ac;
     border-color: #8f3936;
-}
-
-.toast.toast-success {
-    border-left-color: #157f3b;
-}
-
-.toast.toast-warning {
-    border-left-color: #d98a00;
 }
 
 .form p:has(.errorlist) input,

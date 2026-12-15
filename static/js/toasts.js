@@ -1,25 +1,37 @@
 /*
- * Cierre automático de los toasts.
+ * Notificación de pantalla completa.
  *
  * El aviso lo escribe el servidor (django.contrib.messages) y viaja con la página,
- * así que sobrevive al redirect del POST que falló. Acá solo se desvanece solo,
- * para no obligar a cerrarlo a mano.
+ * así que sobrevive al redirect del POST. Ocupa toda la pantalla y se cierra con
+ * el botón "Confirmar" (o con Escape), para que una acción importante no pase
+ * inadvertida.
  */
 (function () {
     'use strict';
 
-    var contenedor = document.querySelector('.toast-contenedor');
+    var notificacion = document.getElementById('notificacion');
 
-    if (!contenedor) {
+    if (!notificacion) {
         return;
     }
 
-    contenedor.querySelectorAll('.toast').forEach(function (toast) {
-        window.setTimeout(function () {
-            toast.classList.add('toast-saliendo');
-            window.setTimeout(function () {
-                toast.remove();
-            }, 400);
-        }, 6000);
-    });
+    var boton = document.getElementById('notificacion-confirmar');
+
+    function alPresionarTecla(evento) {
+        if (evento.key === 'Escape') {
+            cerrar();
+        }
+    }
+
+    function cerrar() {
+        notificacion.remove();
+        document.removeEventListener('keydown', alPresionarTecla);
+    }
+
+    if (boton) {
+        boton.addEventListener('click', cerrar);
+        boton.focus();
+    }
+
+    document.addEventListener('keydown', alPresionarTecla);
 })();
